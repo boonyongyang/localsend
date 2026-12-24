@@ -91,7 +91,12 @@ class _ReceivePageState extends State<ReceivePage> with Refena {
         return PopScope(
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) {
-              vm.onDecline();
+              if (vm.message != null) {
+                // The text is already received, so leaving is the same as closing it.
+                vm.onAccept();
+              } else {
+                vm.onDecline();
+              }
             }
           },
           canPop: true,

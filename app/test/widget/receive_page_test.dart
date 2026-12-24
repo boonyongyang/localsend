@@ -71,7 +71,7 @@ void main() {
     declined = 0;
   });
 
-  Future<void> pumpReceivePage(WidgetTester tester, {bool fileSelected = true}) async {
+  Future<void> pumpReceivePage(WidgetTester tester, {bool fileSelected = true, String? message}) async {
     final persistence = MockPersistenceService();
     when(persistence.getFavorites()).thenReturn([]);
 
@@ -83,20 +83,25 @@ void main() {
           selectedReceivingFilesProvider.overrideWithNotifier((_) => _TestSelection(fileSelected ? {_file.id: _file.fileName} : {})),
         ],
         child: MaterialApp(
-          home: ReceivePage(
-            ViewProvider(
-              (_) => ReceivePageVm(
-                status: SessionStatus.waiting,
-                sender: _sender,
-                showSenderInfo: true,
-                files: const [_file],
-                message: null,
-                onAccept: () => accepted++,
-                onDecline: () => declined++,
-                onClose: () {},
+          // On top of another page, so that it can be popped.
+          initialRoute: '/receive',
+          routes: {
+            '/': (_) => const SizedBox(),
+            '/receive': (_) => ReceivePage(
+              ViewProvider(
+                (_) => ReceivePageVm(
+                  status: SessionStatus.waiting,
+                  sender: _sender,
+                  showSenderInfo: true,
+                  files: const [_file],
+                  message: message,
+                  onAccept: () => accepted++,
+                  onDecline: () => declined++,
+                  onClose: () {},
+                ),
               ),
             ),
-          ),
+          },
         ),
       ),
     );
@@ -160,5 +165,26 @@ void main() {
 
     await press(tester, LogicalKeyboardKey.select);
     expect(accepted, 0);
+  });
+
+  testWidgets('going back from a received text accepts it', (tester) async {
+    await pumpReceivePage(tester, message: 'Hello');
+    expect(find.text('Hello'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReceivePage), findsNothing);
+    expect(accepted, 1);
+    expect(declined, 0);
+  });
+
+  testWidgets('going back from a file request declines it', (tester) async {
+    await pumpReceivePage(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReceivePage), findsNothing);
+    expect(accepted, 0);
+    expect(declined, 1);
   });
 }

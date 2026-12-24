@@ -194,8 +194,11 @@ class ReceiveController {
         message: message,
         onAccept: () async {
           if (message != null) {
-            // accept nothing
-            await ref.notifier(serverProvider).acceptFileRequest({});
+            // This page may still be open when the next request arrives.
+            if (ref.read(serverProvider)?.session?.sessionId == event.sessionId) {
+              // accept nothing
+              await ref.notifier(serverProvider).acceptFileRequest({});
+            }
             return;
           }
 
